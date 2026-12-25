@@ -2,79 +2,223 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#071512" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>نور الموبايل</title>
   <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f291e" />
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body {
-      background: #071512;
-      color: #e9fff8;
-      font-family: system-ui, -apple-system, sans-serif;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 20px;
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      background: #0b1f17; color: #eef7f2; padding: 16px;
     }
     .card {
-      width: 100%;
-      max-width: 480px;
-      background: #0e2620;
-      border: 1px solid #1f4d41;
-      border-radius: 18px;
-      padding: 24px;
-      text-align: center;
+      width: 100%; max-width: 420px; background: #133124; border: 1px solid #265943;
+      border-radius: 18px; padding: 20px; box-shadow: 0 12px 30px rgba(0,0,0,.35);
     }
-    h1 { font-size: 1.5rem; margin-bottom: 10px; }
-    p { color: #b7d1c9; font-size: 0.95rem; line-height: 1.6; }
-    .actions { display: grid; gap: 10px; margin-top: 18px; }
+    h1 { margin: 0 0 6px; font-size: 24px; text-align: center; }
+    .sub { margin: 0 0 14px; font-size: 13px; color: #b7d6c7; text-align: center; }
+    .row-btns { display: flex; gap: 10px; margin-bottom: 12px; }
     button {
-      width: 100%;
-      padding: 12px 16px;
-      border: 0;
-      border-radius: 12px;
-      background: #22c55e;
-      color: #052e16;
-      font-weight: 700;
-      font-size: 1rem;
-      cursor: pointer;
+      flex: 1; border: 0; border-radius: 12px; padding: 12px 14px;
+      font-size: 14px; font-weight: 700; cursor: pointer;
     }
-    #install-btn { display: none; background: #10b981; color: #042f2e; }
+    .btn-run { background: #22c55e; color: #062111; }
+    .btn-azan { background: #eab308; color: #1f1600; }
+    .btn-stop { background: #334155; color: #f8fafc; }
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #0d241a; border: 1px solid #1f4937; border-radius: 12px;
+      padding: 10px 12px; margin-bottom: 10px; font-size: 14px;
+    }
+    .toggle-row input { width: 20px; height: 20px; accent-color: #22c55e; cursor: pointer; }
+    .box {
+      background: #0d241a; border: 1px solid #1f4937; border-radius: 14px;
+      padding: 12px; margin-top: 8px;
+    }
+    .next { font-size: 14px; font-weight: 700; color: #86efac; margin-bottom: 8px; }
+    .prayers { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+    .prayers li {
+      display: flex; justify-content: space-between; padding: 8px 10px;
+      border-radius: 10px; background: #133124; font-size: 14px;
+    }
+    .small { font-size: 12px; color: #9fc2b2; margin-top: 10px; line-height: 1.5; }
+    input[type="url"] {
+      width: 100%; margin-top: 8px; padding: 9px 10px; border-radius: 10px;
+      border: 1px solid #2b634b; background: #091812; color: #eef7f2; font-size: 12px;
+    }
   </style>
 </head>
 <body>
   <div class="card">
     <h1>نور الموبايل</h1>
-    <p id="status">التطبيق جاهز على GitHub Pages.</p>
-    <div class="actions">
-      <button type="button" onclick="document.getElementById('status').textContent='تم تشغيل نور الموبايل بنجاح!'">تشغيل</button>
-      <button id="install-btn" type="button">تثبيت التطبيق</button>
+    <p class="sub" id="status">التطبيق جاهز على GitHub Pages.</p>
+
+    <div class="row-btns">
+      <button class="btn-run" id="runBtn">تشغيل</button>
+      <button class="btn-azan" id="azanBtn">تجربة الأذان</button>
+      <button class="btn-stop" id="stopBtn">إيقاف</button>
+    </div>
+
+    <label class="toggle-row" for="autoAzanToggle">
+      <span>الأذان التلقائي في ميعاد الصلاة</span>
+      <input type="checkbox" id="autoAzanToggle" checked />
+    </label>
+
+    <div class="box" id="panel">
+      <div class="next" id="nextPrayer">جاري تحميل مواقيت الصلاة للإسكندرية...</div>
+      <ul class="prayers" id="prayerList"></ul>
+      <input id="audioUrl" type="url" placeholder="رابط صوت الأذان (MP3) - اختياري" />
+      <div class="small" id="hint">
+        لو الأذان التلقائي مفعّل والتطبيق مفتوح في المتصفح، هيأذن في ميعاد الصلاة تلقائيًا. لو مقفول، هيظهر الميعاد بس من غير صوت.
+      </div>
     </div>
   </div>
+
+  <audio id="player" preload="none"></audio>
+
   <script>
-    let deferredPrompt = null;
-    const installBtn = document.getElementById("install-btn");
+    const statusEl = document.getElementById("status");
+    const nextEl = document.getElementById("nextPrayer");
+    const listEl = document.getElementById("prayerList");
+    const audioInput = document.getElementById("audioUrl");
+    const autoAzanToggle = document.getElementById("autoAzanToggle");
+    const player = document.getElementById("player");
 
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-      installBtn.style.display = "block";
+    const DEFAULT_AZAN = "https://ia800304.us.archive.org/2/items/AdhanMakkah/AdhanMakkah.mp3";
+    audioInput.value = localStorage.getItem("noor_azan_url") || DEFAULT_AZAN;
+
+    const savedAuto = localStorage.getItem("noor_auto_azan");
+    autoAzanToggle.checked = savedAuto === null ? true : savedAuto === "true";
+
+    const namesAr = {
+      Fajr: "الفجر",
+      Sunrise: "الشروق",
+      Dhuhr: "الظهر",
+      Asr: "العصر",
+      Maghrib: "المغرب",
+      Isha: "العشاء"
+    };
+
+    let todayTimings = null;
+    let triggeredToday = new Set();
+
+    function beepFallback() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = 528;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 1200);
+      } catch (_) {}
+    }
+
+    async function playAzan(label = "الأذان") {
+      const url = (audioInput.value || "").trim() || DEFAULT_AZAN;
+      localStorage.setItem("noor_azan_url", url);
+      statusEl.textContent = "جاري تشغيل " + label + "...";
+      try {
+        player.src = url;
+        await player.play();
+      } catch (_) {
+        beepFallback();
+        statusEl.textContent = "تعذر تشغيل MP3 من الشبكة، تم تشغيل تنبيه صوتي.";
+      }
+    }
+
+    function stopAzan() {
+      player.pause();
+      player.currentTime = 0;
+      statusEl.textContent = "تم إيقاف الصوت.";
+    }
+
+    function toMinutes(hhmm) {
+      const [h, m] = hhmm.slice(0, 5).split(":").map(Number);
+      return h * 60 + m;
+    }
+
+    function renderTimings(timings) {
+      todayTimings = timings;
+      localStorage.setItem("noor_timings_" + new Date().toISOString().slice(0, 10), JSON.stringify(timings));
+
+      const keys = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
+      listEl.innerHTML = keys.map(k => {
+        const t = (timings[k] || "").slice(0, 5);
+        return `<li><span>${namesAr[k]}</span><strong>${t}</strong></li>`;
+      }).join("");
+
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      let upcoming = null;
+
+      for (const k of keys) {
+        const t = (timings[k] || "").slice(0, 5);
+        if (toMinutes(t) > nowMin) {
+          upcoming = { name: namesAr[k], time: t };
+          break;
+        }
+      }
+
+      nextEl.textContent = upcoming
+        ? `الصلاة القادمة: ${upcoming.name} (${upcoming.time})`
+        : "انتهت صلوات اليوم — غدًا الفجر بإذن الله";
+    }
+
+    async function loadPrayers() {
+      const todayKey = "noor_timings_" + new Date().toISOString().slice(0, 10);
+      const cached = localStorage.getItem(todayKey);
+      if (cached) renderTimings(JSON.parse(cached));
+
+      try {
+        const url = "https://api.aladhan.com/v1/timings?latitude=31.26&longitude=30.02&method=5";
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data?.data?.timings) renderTimings(data.data.timings);
+      } catch (_) {
+        if (!cached) nextEl.textContent = "تعذر جلب المواقيت الآن (تحقق من الإنترنت).";
+      }
+    }
+
+    function checkPrayerTime() {
+      if (!todayTimings || !autoAzanToggle.checked) return;
+      const now = new Date();
+      const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      for (const k of ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"]) {
+        const t = (todayTimings[k] || "").slice(0, 5);
+        const id = `${now.toDateString()}_${k}`;
+        if (t === hhmm && !triggeredToday.has(id)) {
+          triggeredToday.add(id);
+          playAzan("أذان " + namesAr[k]);
+        }
+      }
+    }
+
+    setInterval(checkPrayerTime, 15000);
+
+    autoAzanToggle.addEventListener("change", () => {
+      localStorage.setItem("noor_auto_azan", String(autoAzanToggle.checked));
+      statusEl.textContent = autoAzanToggle.checked
+        ? "تم تفعيل الأذان التلقائي في ميعاد الصلاة."
+        : "تم إيقاف الأذان التلقائي (لن يأذن في المواعيد).";
     });
 
-    installBtn.addEventListener("click", async () => {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
-      deferredPrompt = null;
-      installBtn.style.display = "none";
+    document.getElementById("runBtn").addEventListener("click", () => {
+      statusEl.textContent = "تم تشغيل نور الموبايل وتحديث المواقيت!";
+      loadPrayers();
     });
+    document.getElementById("azanBtn").addEventListener("click", () => playAzan("الأذان"));
+    document.getElementById("stopBtn").addEventListener("click", stopAzan);
 
     if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./service-worker.js").catch(() => {});
-      });
+      navigator.serviceWorker.register("./service-worker.js").catch(() => {});
     }
+
+    loadPrayers();
   </script>
 </body>
 </html>
