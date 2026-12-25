@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>نور الموبايل • قرآن، تحفيظ، أذكار، مواقيت وجدول الصلاة</title>
+  <title>نور الموبايل • قرآن، تحفيظ، أذكار، تسبيح، مواقيت وجدول الصلاة</title>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#071512" />
   <style>
@@ -16,9 +16,9 @@
     body { margin: 0; min-height: 100dvh; background: radial-gradient(circle at top, #123830, var(--bg) 60%); color: var(--text); display: flex; flex-direction: column; }
     header { padding: 12px 14px; background: rgba(7, 21, 18, 0.95); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; position: sticky; top: 0; z-index: 20; }
     header h1 { margin: 0; font-size: 16px; color: var(--gold); }
-    main { flex: 1; padding: 12px 12px 84px; max-width: 820px; width: 100%; margin: 0 auto; }
-    .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(8, 24, 20, 0.97); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(7, 1fr); padding: 6px 2px env(safe-area-inset-bottom); z-index: 30; }
-    .nav-btn { background: none; border: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 9.5px; font-weight: 700; padding: 6px 1px; border-radius: 10px; cursor: pointer; }
+    main { flex: 1; padding: 12px 12px 88px; max-width: 820px; width: 100%; margin: 0 auto; }
+    .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(8, 24, 20, 0.97); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(8, 1fr); padding: 6px 2px env(safe-area-inset-bottom); z-index: 30; }
+    .nav-btn { background: none; border: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 8.5px; font-weight: 700; padding: 6px 1px; border-radius: 10px; cursor: pointer; }
     .nav-btn.active { color: var(--gold); background: rgba(234, 179, 8, 0.14); }
     .panel { display: none; }
     .panel.active { display: block; }
@@ -40,6 +40,10 @@
     .dhikr-card { background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; cursor: pointer; }
     .dhikr-card.done { opacity: 0.55; border-color: var(--mint); }
     .dhikr-counter { display: inline-block; background: var(--gold); color: #071512; font-weight: 900; border-radius: 999px; padding: 3px 12px; font-size: 13px; margin-top: 8px; }
+    .tasbeeh-pad { background: #091e1a; border: 1px solid var(--border); border-radius: 16px; padding: 18px 14px; text-align: center; margin-top: 10px; }
+    .tasbeeh-phrase { font-size: 22px; font-weight: 800; color: var(--gold); margin-bottom: 8px; }
+    .tasbeeh-btn { width: 146px; height: 146px; border-radius: 50%; border: 3px solid var(--gold); background: radial-gradient(circle at top, #1b4d42, #0c241f); color: var(--text); font-size: 38px; font-weight: 900; cursor: pointer; margin: 10px auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+    .tasbeeh-btn small { font-size: 12px; color: var(--muted); font-weight: 700; }
     .prayer-day { background: var(--card-2); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
     .prayer-head { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 8px; color: var(--gold); font-size: 13px; }
     .prayers-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
@@ -166,6 +170,42 @@
       </div>
     </section>
 
+    <section id="tab-tasbeeh" class="panel">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <strong style="color:var(--gold)">📿 السبحة الإلكترونية</strong>
+          <span class="meta" id="tasbeeh-total-label">إجمالي التسبيح: 0</span>
+        </div>
+        <div class="row" style="margin-bottom:8px">
+          <select id="tasbeeh-phrase" style="flex:1;min-width:180px">
+            <option value="subhan">سُبْحَانَ اللَّهِ</option>
+            <option value="alhamdulillah">الْحَمْدُ لِلَّهِ</option>
+            <option value="lailaha">لَا إِلَهَ إِلَّا اللَّهُ</option>
+            <option value="allahuakbar">اللَّهُ أَكْبَرُ</option>
+            <option value="astaghfir">أَسْتَغْفِرُ اللَّهَ</option>
+            <option value="salawat">اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ</option>
+          </select>
+          <select id="tasbeeh-target">
+            <option value="33">هدف 33</option>
+            <option value="100">هدف 100</option>
+            <option value="0">مفتوح</option>
+          </select>
+        </div>
+        <div class="tasbeeh-pad">
+          <div class="tasbeeh-phrase" id="tasbeeh-display">سُبْحَانَ اللَّهِ</div>
+          <button class="tasbeeh-btn" id="btn-tasbeeh-count">
+            <span id="tasbeeh-count">0</span>
+            <small id="tasbeeh-goal-label">/ 33</small>
+          </button>
+          <div class="meta" id="tasbeeh-rounds">الدورات المكتملة: 0</div>
+          <div class="row" style="justify-content:center;margin-top:12px">
+            <button class="btn gold" id="btn-reset-current-tasbeeh">🔄 ريست الحالي</button>
+            <button class="btn danger" id="btn-reset-all-tasbeeh">🗑 ريست الكل</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="tab-prayer" class="panel">
       <div class="card">
         <div class="row" style="justify-content:space-between">
@@ -182,7 +222,11 @@
         <div class="row" style="margin-top:8px">
           <button class="btn gold" id="btn-test-adhan">🔊 تجربة الأذان</button>
           <button class="btn danger" id="btn-stop-adhan">🔇 إيقاف الأذان</button>
-          <input type="text" id="adhan-url-input" style="flex:1;min-width:190px" value="https://download.quranicaudio.com/quran/adhan/adhan_makkah.mp3" />
+          <select id="adhan-source-select" style="flex:1;min-width:190px">
+            <option value="makkah">أذان مكة المكرمة (كامل)</option>
+            <option value="madinah">أذان المدينة المنورة (كامل)</option>
+            <option value="egypt">أذان مصر / الشيخ (احتياطي)</option>
+          </select>
         </div>
         <div class="status" id="adhan-status">يؤذن تلقائيًا في ميعاد الصلاة فقط إذا كان التفعيل مرفوعًا.</div>
       </div>
@@ -231,6 +275,7 @@
     <button class="nav-btn" data-tab="tab-downloads"><span>📁</span><span>التنزيلات</span></button>
     <button class="nav-btn" data-tab="tab-memorize"><span>🧠</span><span>التحفيظ</span></button>
     <button class="nav-btn" data-tab="tab-azkar"><span>☀️</span><span>الأذكار</span></button>
+    <button class="nav-btn" data-tab="tab-tasbeeh"><span>📿</span><span>التسبيح</span></button>
     <button class="nav-btn" data-tab="tab-prayer"><span>📅</span><span>الصلاة</span></button>
     <button class="nav-btn" data-tab="tab-info"><span>ℹ️</span><span>التثبيت</span></button>
   </nav>
@@ -267,12 +312,31 @@
       afasy: { name: "العفاسي", base: "https://server8.mp3quran.net/afs/" }
     };
 
+    const ADHAN_TRACKS = {
+      makkah: [
+        "https://download.quranicaudio.com/quran/adhan/adhan_makkah.mp3",
+        "https://www.islamcan.com/audio/adhan/azan1.mp3",
+        "https://media.sd.ma/azan/azan_makkah.mp3"
+      ],
+      madinah: [
+        "https://download.quranicaudio.com/quran/adhan/adhan_madinah.mp3",
+        "https://www.islamcan.com/audio/adhan/azan2.mp3",
+        "https://download.quranicaudio.com/quran/adhan/adhan_makkah.mp3"
+      ],
+      egypt: [
+        "https://www.islamcan.com/audio/adhan/azan3.mp3",
+        "https://download.quranicaudio.com/quran/adhan/adhan_makkah.mp3",
+        "https://download.quranicaudio.com/quran/adhan/adhan_madinah.mp3"
+      ]
+    };
+
     const AUDIO_CACHE = "noor-surah-audio-v2";
     const STORAGE_BOOKMARK = "noor_quran_bookmark_v7";
     const STORAGE_PRAYER = "noor_prayer_tracker_v7";
     const STORAGE_ADHAN_ENABLED = "noor_adhan_enabled_v1";
-    const STORAGE_ADHAN_URL = "noor_adhan_url_v1";
+    const STORAGE_ADHAN_SOURCE = "noor_adhan_source_v1";
     const STORAGE_ADHAN_FIRED = "noor_adhan_fired_v1";
+    const STORAGE_TASBEEH = "noor_tasbeeh_v1";
     const PRAYERS = ["الفجر", "الظهر", "العصر", "المغرب", "العشاء"];
     const FALLBACK_TIMES = { الفجر: "05:22", الشروق: "06:56", الظهر: "12:00", العصر: "14:45", المغرب: "17:04", العشاء: "18:28" };
 
@@ -296,10 +360,19 @@
       ]
     };
 
+    const TASBEEH_LABELS = {
+      subhan: "سُبْحَانَ اللَّهِ",
+      alhamdulillah: "الْحَمْدُ لِلَّهِ",
+      lailaha: "لَا إِلَهَ إِلَّا اللَّهُ",
+      allahuakbar: "اللَّهُ أَكْبَرُ",
+      astaghfir: "أَسْتَغْفِرُ اللَّهَ",
+      salawat: "اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ"
+    };
+
     const player = document.getElementById("player");
     const statusEl = document.getElementById("player-status");
     const adhanPlayer = new Audio();
-    adhanPlayer.preload = "none";
+    adhanPlayer.preload = "auto";
 
     let currentSurah = 1;
     let currentTimes = { ...FALLBACK_TIMES };
@@ -322,6 +395,7 @@
       if (tabId === "tab-downloads") renderSavedList();
       if (tabId === "tab-download") renderDownloadList();
       if (tabId === "tab-prayer") renderPrayer();
+      if (tabId === "tab-tasbeeh") renderTasbeeh();
     }
     document.querySelectorAll(".nav-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
 
@@ -652,24 +726,84 @@
       };
     });
 
+    let tasbeehState = JSON.parse(localStorage.getItem(STORAGE_TASBEEH) || "null") || {
+      total: 0,
+      items: {
+        subhan: { count: 0, rounds: 0 },
+        alhamdulillah: { count: 0, rounds: 0 },
+        lailaha: { count: 0, rounds: 0 },
+        allahuakbar: { count: 0, rounds: 0 },
+        astaghfir: { count: 0, rounds: 0 },
+        salawat: { count: 0, rounds: 0 }
+      }
+    };
+    function saveTasbeeh() {
+      localStorage.setItem(STORAGE_TASBEEH, JSON.stringify(tasbeehState));
+      renderTasbeeh();
+    }
+    function renderTasbeeh() {
+      const key = document.getElementById("tasbeeh-phrase").value;
+      const item = tasbeehState.items[key] || { count: 0, rounds: 0 };
+      const target = Number(document.getElementById("tasbeeh-target").value || 0);
+      document.getElementById("tasbeeh-display").textContent = TASBEEH_LABELS[key];
+      document.getElementById("tasbeeh-count").textContent = item.count;
+      document.getElementById("tasbeeh-goal-label").textContent = target > 0 ? `/ ${target}` : "مفتوح";
+      document.getElementById("tasbeeh-rounds").textContent = `الدورات المكتملة: ${item.rounds}`;
+      document.getElementById("tasbeeh-total-label").textContent = `إجمالي التسبيح: ${tasbeehState.total}`;
+    }
+    document.getElementById("tasbeeh-phrase").onchange = renderTasbeeh;
+    document.getElementById("tasbeeh-target").onchange = renderTasbeeh;
+    document.getElementById("btn-tasbeeh-count").onclick = () => {
+      const key = document.getElementById("tasbeeh-phrase").value;
+      const target = Number(document.getElementById("tasbeeh-target").value || 0);
+      if (!tasbeehState.items[key]) tasbeehState.items[key] = { count: 0, rounds: 0 };
+      tasbeehState.items[key].count++;
+      tasbeehState.total++;
+      if (target > 0 && tasbeehState.items[key].count >= target) {
+        tasbeehState.items[key].count = 0;
+        tasbeehState.items[key].rounds++;
+      }
+      saveTasbeeh();
+    };
+    document.getElementById("btn-reset-current-tasbeeh").onclick = () => {
+      const key = document.getElementById("tasbeeh-phrase").value;
+      tasbeehState.items[key] = { count: 0, rounds: 0 };
+      saveTasbeeh();
+    };
+    document.getElementById("btn-reset-all-tasbeeh").onclick = () => {
+      tasbeehState = {
+        total: 0,
+        items: {
+          subhan: { count: 0, rounds: 0 },
+          alhamdulillah: { count: 0, rounds: 0 },
+          lailaha: { count: 0, rounds: 0 },
+          allahuakbar: { count: 0, rounds: 0 },
+          astaghfir: { count: 0, rounds: 0 },
+          salawat: { count: 0, rounds: 0 }
+        }
+      };
+      saveTasbeeh();
+    };
+
     const adhanToggle = document.getElementById("adhan-auto-toggle");
-    const adhanUrlInput = document.getElementById("adhan-url-input");
+    const adhanSourceSelect = document.getElementById("adhan-source-select");
     const adhanStatus = document.getElementById("adhan-status");
 
     adhanToggle.checked = localStorage.getItem(STORAGE_ADHAN_ENABLED) === "1";
-    const savedAdhanUrl = localStorage.getItem(STORAGE_ADHAN_URL);
-    if (savedAdhanUrl) adhanUrlInput.value = savedAdhanUrl;
+    const savedAdhanSrc = localStorage.getItem(STORAGE_ADHAN_SOURCE);
+    if (savedAdhanSrc && ADHAN_TRACKS[savedAdhanSrc]) adhanSourceSelect.value = savedAdhanSrc;
 
     adhanToggle.onchange = () => {
       localStorage.setItem(STORAGE_ADHAN_ENABLED, adhanToggle.checked ? "1" : "0");
       if (!adhanToggle.checked) stopAdhan("تم إيقاف الأذان التلقائي.");
       else adhanStatus.textContent = "تم تفعيل الأذان التلقائي في ميعاد الصلاة فقط.";
     };
-    adhanUrlInput.onchange = () => localStorage.setItem(STORAGE_ADHAN_URL, adhanUrlInput.value.trim());
+    adhanSourceSelect.onchange = () => localStorage.setItem(STORAGE_ADHAN_SOURCE, adhanSourceSelect.value);
 
     function stopAdhan(msg = "تم إيقاف الأذان.") {
       isAdhanPlaying = false;
       adhanBaseVolume = null;
+      adhanPlayer.onerror = null;
       adhanPlayer.pause();
       adhanPlayer.currentTime = 0;
       if (adhanBeepTimer) {
@@ -713,15 +847,27 @@
     function triggerAdhan(prayerName) {
       stopAdhan("");
       isAdhanPlaying = true;
-      const url = (adhanUrlInput.value || "").trim();
-      adhanPlayer.src = url;
-      adhanBaseVolume = adhanPlayer.volume;
-      adhanStatus.textContent = `جاري الأذان لصلاة ${prayerName} (تغيير الصوت يوقفه فورًا)...`;
-      adhanPlayer.onended = () => stopAdhan(`انتهى أذان ${prayerName}.`);
-      adhanPlayer.play().catch(() => {
-        adhanStatus.textContent = `تعذر تشغيل MP3 لصلاة ${prayerName}، تم تشغيل تنبيه صوتي.`;
-        playFallbackChime();
-      });
+      const srcKey = adhanSourceSelect.value || "makkah";
+      const candidates = ADHAN_TRACKS[srcKey] || ADHAN_TRACKS.makkah;
+      let idx = 0;
+
+      const tryCandidate = () => {
+        if (!isAdhanPlaying) return;
+        if (idx >= candidates.length) {
+          adhanStatus.textContent = `تعذر تحميل ملف الأذان الكامل لصلاة ${prayerName}، تم تشغيل تنبيه صوتي.`;
+          playFallbackChime();
+          return;
+        }
+        const url = candidates[idx++];
+        adhanPlayer.src = url;
+        adhanBaseVolume = adhanPlayer.volume;
+        adhanStatus.textContent = `جاري الأذان الكامل لصلاة ${prayerName} (مصدر ${idx}/${candidates.length} — تغيير الصوت يوقفه فورًا)...`;
+        adhanPlayer.onended = () => stopAdhan(`انتهى أذان ${prayerName}.`);
+        adhanPlayer.onerror = () => tryCandidate();
+        adhanPlayer.play().catch(() => tryCandidate());
+      };
+
+      tryCandidate();
     }
 
     adhanPlayer.addEventListener("volumechange", () => {
@@ -856,6 +1002,7 @@
 
     renderQuranList();
     renderAzkar();
+    renderTasbeeh();
     renderPrayer();
     fetchAlexandriaTimes();
     setInterval(checkExactAdhanTime, 20000);
