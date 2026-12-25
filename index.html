@@ -33,7 +33,7 @@
     label { font-size: 11.5px; color: var(--muted); display: block; margin-bottom: 3px; }
     .list-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--card-2); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
     .meta { font-size: 11.5px; color: var(--muted); }
-    .status { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .status { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.6; }
     .reader-box { line-height: 2.25; font-size: 20px; background: #091e1a; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px; max-height: 55vh; overflow-y: auto; }
     .ayah-span { cursor: pointer; padding: 2px 3px; border-radius: 6px; }
     .ayah-span.active { background: rgba(234, 179, 8, 0.22); outline: 1px solid var(--gold); }
@@ -228,7 +228,7 @@
             <option value="egypt">أذان مصر / الشيخ (احتياطي)</option>
           </select>
         </div>
-        <div class="status" id="adhan-status">يؤذن تلقائيًا في ميعاد الصلاة فقط إذا كان التفعيل مرفوعًا.</div>
+        <div class="status" id="adhan-status">الأذان التلقائي مقفول (الشيخ لن يؤذن إلا في الميعاد بعد التفعيل).</div>
       </div>
 
       <div class="card">
@@ -314,19 +314,20 @@
 
     const ADHAN_TRACKS = {
       makkah: [
+        "./adhan.mp3",
         "https://download.quranicaudio.com/quran/adhan/adhan_makkah.mp3",
         "https://www.islamcan.com/audio/adhan/azan1.mp3",
         "https://media.sd.ma/azan/azan_makkah.mp3"
       ],
       madinah: [
+        "./adhan.mp3",
         "https://download.quranicaudio.com/quran/adhan/adhan_madinah.mp3",
-        "https://www.islamcan.com/audio/adhan/azan2.mp3",
-        "https://download.quranicaudio.com/quran/adhan/adhan_makkah.mp3"
+        "https://www.islamcan.com/audio/adhan/azan2.mp3"
       ],
       egypt: [
+        "./adhan.mp3",
         "https://www.islamcan.com/audio/adhan/azan3.mp3",
-        "https://download.quranicaudio.com/quran/adhan/adhan_makkah.mp3",
-        "https://download.quranicaudio.com/quran/adhan/adhan_madinah.mp3"
+        "https://download.quranicaudio.com/quran/adhan/adhan_makkah.mp3"
       ]
     };
 
@@ -792,11 +793,17 @@
     adhanToggle.checked = localStorage.getItem(STORAGE_ADHAN_ENABLED) === "1";
     const savedAdhanSrc = localStorage.getItem(STORAGE_ADHAN_SOURCE);
     if (savedAdhanSrc && ADHAN_TRACKS[savedAdhanSrc]) adhanSourceSelect.value = savedAdhanSrc;
+    adhanStatus.textContent = adhanToggle.checked
+      ? "مفعّل: الشيخ سيؤذن تلقائيًا في ميعاد الصلاة فقط."
+      : "الأذان التلقائي مقفول (الشيخ لن يؤذن إلا في الميعاد بعد التفعيل).";
 
     adhanToggle.onchange = () => {
       localStorage.setItem(STORAGE_ADHAN_ENABLED, adhanToggle.checked ? "1" : "0");
-      if (!adhanToggle.checked) stopAdhan("تم إيقاف الأذان التلقائي.");
-      else adhanStatus.textContent = "تم تفعيل الأذان التلقائي في ميعاد الصلاة فقط.";
+      if (!adhanToggle.checked) {
+        stopAdhan("تم إيقاف الأذان التلقائي (الشيخ لن يؤذن).");
+      } else {
+        adhanStatus.textContent = "مفعّل: الشيخ سيؤذن تلقائيًا في ميعاد الصلاة فقط.";
+      }
     };
     adhanSourceSelect.onchange = () => localStorage.setItem(STORAGE_ADHAN_SOURCE, adhanSourceSelect.value);
 
@@ -844,27 +851,39 @@
       } catch {}
     }
 
-    function triggerAdhan(prayerName) {
+    function triggerAdhan(prayerName, { force = false } = {}) {
+      if (!force && !adhanToggle.checked) {
+        adhanStatus.textContent = `جاء وقت ${prayerName} لكن الأذان التلقائي مقفول.`;
+        return;
+      }
       stopAdhan("");
       isAdhanPlaying = true;
       const srcKey = adhanSourceSelect.value || "makkah";
       const candidates = ADHAN_TRACKS[srcKey] || ADHAN_TRACKS.makkah;
       let idx = 0;
+      let lastReason = "";
 
       const tryCandidate = () => {
         if (!isAdhanPlaying) return;
         if (idx >= candidates.length) {
-          adhanStatus.textContent = `تعذر تحميل ملف الأذان الكامل لصلاة ${prayerName}، تم تشغيل تنبيه صوتي.`;
+          adhanStatus.textContent = `تعذر تحميل ملف الأذان الكامل لصلاة ${prayerName}${lastReason ? ` (${lastReason})` : ""} — تم تشغيل تنبيه صوتي.`;
           playFallbackChime();
           return;
         }
         const url = candidates[idx++];
         adhanPlayer.src = url;
         adhanBaseVolume = adhanPlayer.volume;
-        adhanStatus.textContent = `جاري الأذان الكامل لصلاة ${prayerName} (مصدر ${idx}/${candidates.length} — تغيير الصوت يوقفه فورًا)...`;
+        adhanStatus.textContent = `جاري الأذان الكامل لصلاة ${prayerName} من ${url} (تغيير الصوت يوقفه فورًا)...`;
         adhanPlayer.onended = () => stopAdhan(`انتهى أذان ${prayerName}.`);
-        adhanPlayer.onerror = () => tryCandidate();
-        adhanPlayer.play().catch(() => tryCandidate());
+        adhanPlayer.onerror = () => {
+          const code = adhanPlayer.error?.code;
+          lastReason = code ? `كود ${code}` : "فشل التحميل";
+          tryCandidate();
+        };
+        adhanPlayer.play().catch((err) => {
+          lastReason = err?.name || "منع التشغيل";
+          tryCandidate();
+        });
       };
 
       tryCandidate();
@@ -876,7 +895,7 @@
         stopAdhan("تم إسكات الأذان بسبب تغيير مستوى الصوت.");
       }
     });
-    document.getElementById("btn-test-adhan").onclick = () => triggerAdhan("تجريبي");
+    document.getElementById("btn-test-adhan").onclick = () => triggerAdhan("تجريبي", { force: true });
     document.getElementById("btn-stop-adhan").onclick = () => stopAdhan("تم إيقاف الأذان يدويًا.");
 
     function getLocalISO(d = new Date()) {
