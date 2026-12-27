@@ -216,7 +216,7 @@
         <div class="toggle-row">
           <input type="checkbox" id="adhan-auto-toggle" />
           <label for="adhan-auto-toggle" style="margin:0;color:var(--text);font-weight:700;cursor:pointer">
-            الأذان التلقائي في ميعاد الصلاة فقط
+            الأذان التلقائي: مقفول (لن يأذن في الميعاد)
           </label>
         </div>
         <div class="row" style="margin-top:8px">
@@ -378,7 +378,6 @@
     let currentSurah = 1;
     let currentTimes = { ...FALLBACK_TIMES };
     let isAdhanPlaying = false;
-    let adhanBaseVolume = null;
     let adhanAudioCtx = null;
     let adhanBeepTimer = null;
 
@@ -790,26 +789,36 @@
     const adhanSourceSelect = document.getElementById("adhan-source-select");
     const adhanStatus = document.getElementById("adhan-status");
 
+    function syncAdhanToggleLabel() {
+      const lbl = document.querySelector('label[for="adhan-auto-toggle"]');
+      if (lbl) {
+        lbl.textContent = adhanToggle.checked
+          ? "الأذان التلقائي: شغال (يأذن في الميعاد فقط)"
+          : "الأذان التلقائي: مقفول (لن يأذن في الميعاد)";
+      }
+    }
+
     adhanToggle.checked = localStorage.getItem(STORAGE_ADHAN_ENABLED) === "1";
     const savedAdhanSrc = localStorage.getItem(STORAGE_ADHAN_SOURCE);
     if (savedAdhanSrc && ADHAN_TRACKS[savedAdhanSrc]) adhanSourceSelect.value = savedAdhanSrc;
+    syncAdhanToggleLabel();
     adhanStatus.textContent = adhanToggle.checked
       ? "مفعّل: الشيخ سيؤذن تلقائيًا في ميعاد الصلاة فقط."
       : "الأذان التلقائي مقفول (الشيخ لن يؤذن إلا في الميعاد بعد التفعيل).";
 
     adhanToggle.onchange = () => {
       localStorage.setItem(STORAGE_ADHAN_ENABLED, adhanToggle.checked ? "1" : "0");
+      syncAdhanToggleLabel();
       if (!adhanToggle.checked) {
-        stopAdhan("تم إيقاف الأذان التلقائي (الشيخ لن يؤذن).");
+        stopAdhan("تم إيقاف الأذان التلقائي (لن يأذن في الميعاد).");
       } else {
-        adhanStatus.textContent = "مفعّل: الشيخ سيؤذن تلقائيًا في ميعاد الصلاة فقط.";
+        adhanStatus.textContent = "تم تشغيل الأذان التلقائي (سيأذن في ميعاد الصلاة فقط).";
       }
     };
     adhanSourceSelect.onchange = () => localStorage.setItem(STORAGE_ADHAN_SOURCE, adhanSourceSelect.value);
 
     function stopAdhan(msg = "تم إيقاف الأذان.") {
       isAdhanPlaying = false;
-      adhanBaseVolume = null;
       adhanPlayer.onerror = null;
       adhanPlayer.pause();
       adhanPlayer.currentTime = 0;
@@ -872,12 +881,12 @@
         }
         const url = candidates[idx++];
         adhanPlayer.src = url;
-        adhanBaseVolume = adhanPlayer.volume;
-        adhanStatus.textContent = `جاري الأذان الكامل لصلاة ${prayerName} من ${url} (تغيير الصوت يوقفه فورًا)...`;
+        adhanStatus.textContent = `جاري الأذان الكامل لصلاة ${prayerName} من ${url}...`;
         adhanPlayer.onended = () => stopAdhan(`انتهى أذان ${prayerName}.`);
         adhanPlayer.onerror = () => {
           const code = adhanPlayer.error?.code;
           lastReason = code ? `كود ${code}` : "فشل التحميل";
+          adhanStatus.textContent = `حصل خطأ أثناء إكمال ملف الأذان (${lastReason})، جاري تجربة مصدر آخر...`;
           tryCandidate();
         };
         adhanPlayer.play().catch((err) => {
@@ -889,12 +898,6 @@
       tryCandidate();
     }
 
-    adhanPlayer.addEventListener("volumechange", () => {
-      if (!isAdhanPlaying) return;
-      if (adhanPlayer.muted || (adhanBaseVolume !== null && Math.abs(adhanPlayer.volume - adhanBaseVolume) > 0.001)) {
-        stopAdhan("تم إسكات الأذان بسبب تغيير مستوى الصوت.");
-      }
-    });
     document.getElementById("btn-test-adhan").onclick = () => triggerAdhan("تجريبي", { force: true });
     document.getElementById("btn-stop-adhan").onclick = () => stopAdhan("تم إيقاف الأذان يدويًا.");
 
