@@ -34,9 +34,10 @@
     .list-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--card-2); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
     .meta { font-size: 11.5px; color: var(--muted); }
     .status { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.6; }
-    .reader-box { line-height: 2.25; font-size: 20px; background: #091e1a; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px; max-height: 55vh; overflow-y: auto; }
-    .ayah-span { cursor: pointer; padding: 2px 3px; border-radius: 6px; }
-    .ayah-span.active { background: rgba(234, 179, 8, 0.22); outline: 1px solid var(--gold); }
+    .reader-box { line-height: 2.25; font-size: 20px; background: #091e1a; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px; max-height: 50vh; overflow-y: auto; }
+    .ayah-span { cursor: pointer; padding: 2px 4px; border-radius: 6px; }
+    .ayah-span.active { background: rgba(234, 179, 8, 0.25); outline: 1.5px solid var(--gold); color: #fffbeb; }
+    .tafsir-box { margin-top: 10px; background: #091e1a; border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 12px; padding: 12px; line-height: 1.9; font-size: 14px; color: #e2f5ee; }
     .dhikr-card { background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; cursor: pointer; }
     .dhikr-card.done { opacity: 0.55; border-color: var(--mint); }
     .dhikr-counter { display: inline-block; background: var(--gold); color: #071512; font-weight: 900; border-radius: 999px; padding: 3px 12px; font-size: 13px; margin-top: 8px; }
@@ -96,10 +97,18 @@
         <div class="row" style="margin-bottom:10px">
           <button class="btn" id="btn-prev-surah">السابقة</button>
           <button class="btn" id="btn-next-surah">التالي</button>
-          <button class="btn gold" id="btn-play-current-surah">▶️ تشغيل السورة</button>
+          <button class="btn gold" id="btn-play-current-surah">▶️ تشغيل من الأول وتكملة</button>
+          <button class="btn danger" id="btn-stop-recitation">⏹ إيقاف</button>
         </div>
         <div class="reader-box" id="reader-box">جاري تحميل الآيات...</div>
-        <div class="status" id="reader-hint">اضغط على أي آية لتظليلها أو إرسالها للتحفيظ.</div>
+        <div class="tafsir-box">
+          <div class="row" style="justify-content:space-between;margin-bottom:6px">
+            <strong style="color:var(--mint)" id="tafsir-title">التفسير الميسر</strong>
+            <button class="btn mint" id="btn-load-tafsir">تحديث تفسير الآية</button>
+          </div>
+          <div id="tafsir-text">اضغط على أي آية أو شغّل السورة لعرض تفسيرها.</div>
+        </div>
+        <div class="status" id="reader-hint">التشغيل يبدأ من الآية 1 ويتنقل تلقائيًا مع التظليل.</div>
       </div>
     </section>
 
@@ -262,8 +271,7 @@
       <div class="card">
         <strong style="color:var(--gold)">تثبيت التطبيق وإلغاء تثبيته (PWA)</strong>
         <p class="meta" style="line-height:1.8">
-          يعتمد على index.html و manifest.json و service-worker.js.<br />
-          لإلغاء تثبيت الأيقونة: اضغط مطولًا على الأيقونة ← معلومات التطبيق ← إلغاء التثبيت.
+          يعتمد على index.html و manifest.json و service-worker.js.
         </p>
       </div>
     </section>
@@ -308,26 +316,14 @@
     ];
 
     const SHEIKHS = {
-      minshawi: { name: "المنشاوي", base: "https://server10.mp3quran.net/minsh/" },
-      afasy: { name: "العفاسي", base: "https://server8.mp3quran.net/afs/" }
+      minshawi: { name: "المنشاوي", base: "https://server10.mp3quran.net/minsh/", verseFolder: "Minshawy_Murattal_128kbps" },
+      afasy: { name: "العفاسي", base: "https://server8.mp3quran.net/afs/", verseFolder: "Alafasy_128kbps" }
     };
 
     const ADHAN_TRACKS = {
-      makkah: [
-        "./adhan.mp3",
-        "https://download.quranicaudio.com/quran/adhan/adhan_makkah.mp3",
-        "https://www.islamcan.com/audio/adhan/azan1.mp3"
-      ],
-      madinah: [
-        "./adhan-madinah.mp3",
-        "https://download.quranicaudio.com/quran/adhan/adhan_madinah.mp3",
-        "https://www.islamcan.com/audio/adhan/azan2.mp3"
-      ],
-      egypt: [
-        "./adhan-egypt.mp3",
-        "https://www.islamcan.com/audio/adhan/azan3.mp3",
-        "https://download.quranicaudio.com/quran/adhan/adhan_makkah.mp3"
-      ]
+      makkah: ["./adhan.mp3", "https://download.quranicaudio.com/quran/adhan/adhan_makkah.mp3", "https://www.islamcan.com/audio/adhan/azan1.mp3"],
+      madinah: ["./adhan-madinah.mp3", "https://download.quranicaudio.com/quran/adhan/adhan_madinah.mp3", "https://www.islamcan.com/audio/adhan/azan2.mp3"],
+      egypt: ["./adhan-egypt.mp3", "https://www.islamcan.com/audio/adhan/azan3.mp3", "https://download.quranicaudio.com/quran/adhan/adhan_makkah.mp3"]
     };
 
     const AUDIO_CACHE = "noor-surah-audio-v9";
@@ -377,6 +373,9 @@
     adhanPlayer.preload = "auto";
 
     let currentSurah = 1;
+    let currentAyah = 1;
+    let currentSurahAyahs = [];
+    let isContinuousReciting = false;
     let currentTimes = { ...FALLBACK_TIMES };
     let isAdhanPlaying = false;
     let adhanAudioCtx = null;
@@ -422,6 +421,10 @@
     function surahUrl(sheikhKey, surahNum) {
       return `${SHEIKHS[sheikhKey].base}${String(surahNum).padStart(3, "0")}.mp3`;
     }
+    function verseAudioUrl(sheikhKey, surahNum, ayahNum) {
+      const folder = SHEIKHS[sheikhKey].verseFolder;
+      return `https://everyayah.com/data/${folder}/${String(surahNum).padStart(3, "0")}${String(ayahNum).padStart(3, "0")}.mp3`;
+    }
     function cacheKey(sheikhKey, surahNum) {
       return `surah_${sheikhKey}_${surahNum}`;
     }
@@ -432,29 +435,92 @@
       localStorage.setItem(STORAGE_SAVED_SURAHS, JSON.stringify(arr));
     }
 
-    async function playSurah(surahNum) {
-      stopAdhan("تم إيقاف الأذان لتشغيل السورة.");
+    function highlightAyah(ayahNum, scroll = true) {
+      currentAyah = ayahNum;
+      document.querySelectorAll(".ayah-span").forEach(s => {
+        const active = Number(s.dataset.ayah) === ayahNum;
+        s.classList.toggle("active", active);
+        if (active && scroll) s.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    }
+
+    async function loadTafsir(surahNum, ayahNum) {
+      const titleEl = document.getElementById("tafsir-title");
+      const textEl = document.getElementById("tafsir-text");
+      titleEl.textContent = `التفسير الميسر — سورة ${SURAHS[surahNum - 1][0]} • آية ${ayahNum}`;
+      textEl.textContent = "جاري تحميل التفسير...";
+      try {
+        const res = await fetch(`https://api.quran.com/api/v4/quran/tafsirs/16?verse_key=${surahNum}:${ayahNum}`);
+        const json = await res.json();
+        const raw = json?.tafsir?.text || "";
+        const clean = raw.replace(/<[^>]+>/g, "").trim();
+        textEl.textContent = clean || "التفسير غير متاح لهذه الآية حاليًا.";
+      } catch {
+        textEl.textContent = "تعذر تحميل التفسير الآن (تحقق من الاتصال بالإنترنت).";
+      }
+    }
+
+    async function ensureSurahAyahs(surahNum) {
+      if (currentSurahAyahs.length && currentSurah === surahNum) return currentSurahAyahs;
+      const res = await fetch(`https://api.alquran.cloud/v1/surah/${surahNum}/quran-uthmani`);
+      const json = await res.json();
+      currentSurahAyahs = json.data?.ayahs || [];
+      return currentSurahAyahs;
+    }
+
+    function stopRecitation(msg = "تم إيقاف التلاوة.") {
+      isContinuousReciting = false;
       player.onended = null;
+      player.pause();
+      player.currentTime = 0;
+      statusEl.textContent = msg;
+    }
+
+    async function playVerseSequence(surahNum, startAyah = 1, continuous = true) {
+      stopAdhan("تم إيقاف الأذان لبدء التلاوة.");
       const sheikh = document.getElementById("sheikh-select").value;
-      const key = cacheKey(sheikh, surahNum);
-      const name = SURAHS[surahNum - 1][0];
-      if ("caches" in window) {
-        const cache = await caches.open(AUDIO_CACHE);
-        const hit = await cache.match(key);
-        if (hit) {
-          player.src = URL.createObjectURL(await hit.blob());
-          statusEl.textContent = `تشغيل محفوظ: سورة ${name} (${SHEIKHS[sheikh].name})`;
-          player.play().catch(() => {});
-          return;
-        }
-      }
-      if (!navigator.onLine) {
-        statusEl.textContent = "السورة غير محمّلة ولا يوجد إنترنت.";
-        return;
-      }
-      player.src = surahUrl(sheikh, surahNum);
-      statusEl.textContent = `تشغيل مباشر: سورة ${name} (${SHEIKHS[sheikh].name})`;
-      player.play().catch(() => {});
+      const surahName = SURAHS[surahNum - 1][0];
+      let ayahs = [];
+      try {
+        ayahs = await ensureSurahAyahs(surahNum);
+      } catch {}
+
+      const maxAyah = ayahs.length || 7;
+      let ayahNum = Math.max(1, Math.min(startAyah, maxAyah));
+      isContinuousReciting = continuous;
+
+      const playOne = () => {
+        if (!isContinuousReciting && ayahNum !== startAyah) return;
+        highlightAyah(ayahNum, true);
+        loadTafsir(surahNum, ayahNum);
+        player.src = verseAudioUrl(sheikh, surahNum, ayahNum);
+        statusEl.textContent = `سورة ${surahName} • آية ${ayahNum}/${maxAyah} (${SHEIKHS[sheikh].name})`;
+        player.onended = () => {
+          if (isContinuousReciting && ayahNum < maxAyah) {
+            ayahNum++;
+            playOne();
+          } else {
+            isContinuousReciting = false;
+            statusEl.textContent = `اكتملت تلاوة سورة ${surahName}.`;
+          }
+        };
+        player.onerror = () => {
+          if (isContinuousReciting && ayahNum < maxAyah) {
+            ayahNum++;
+            playOne();
+          } else {
+            statusEl.textContent = "تعذر تشغيل صوت الآية الحالية.";
+          }
+        };
+        player.play().catch(() => {});
+      };
+
+      playOne();
+    }
+
+    async function playSurah(surahNum) {
+      await openSurahReader(surahNum);
+      await playVerseSequence(surahNum, 1, true);
     }
 
     async function downloadSurah(surahNum, btnEl) {
@@ -508,29 +574,32 @@
 
     async function openSurahReader(num) {
       currentSurah = Math.max(1, Math.min(114, num));
+      switchTab("tab-quran");
       document.getElementById("quran-index-view").style.display = "none";
       document.getElementById("quran-reader-view").style.display = "block";
       document.getElementById("reader-title").textContent = `${currentSurah}. ${SURAHS[currentSurah - 1][0]}`;
       const box = document.getElementById("reader-box");
       box.innerHTML = "جاري تحميل الآيات...";
       try {
-        const res = await fetch(`https://api.alquran.cloud/v1/surah/${currentSurah}/quran-uthmani`);
-        const json = await res.json();
-        const ayahs = json.data?.ayahs || [];
+        const ayahs = await ensureSurahAyahs(currentSurah);
         box.innerHTML = "";
         ayahs.forEach((a) => {
           const span = document.createElement("span");
           span.className = "ayah-span";
+          span.dataset.ayah = a.numberInSurah;
           span.innerHTML = `${a.text} <span class="meta">(${a.numberInSurah})</span> `;
           span.onclick = () => {
-            document.querySelectorAll(".ayah-span").forEach(s => s.classList.remove("active"));
-            span.classList.add("active");
+            highlightAyah(a.numberInSurah, false);
             memSurahSel.value = currentSurah;
             document.getElementById("mem-ayah-from").value = a.numberInSurah;
             document.getElementById("mem-ayah-to").value = a.numberInSurah;
+            loadTafsir(currentSurah, a.numberInSurah);
+            playVerseSequence(currentSurah, a.numberInSurah, true);
           };
           box.appendChild(span);
         });
+        highlightAyah(1, false);
+        loadTafsir(currentSurah, 1);
       } catch {
         box.textContent = "تعذر تحميل نص السورة الآن.";
       }
@@ -543,16 +612,20 @@
     };
     document.getElementById("btn-prev-surah").onclick = () => openSurahReader(currentSurah - 1);
     document.getElementById("btn-next-surah").onclick = () => openSurahReader(currentSurah + 1);
-    document.getElementById("btn-play-current-surah").onclick = () => playSurah(currentSurah);
+    document.getElementById("btn-play-current-surah").onclick = () => playVerseSequence(currentSurah, 1, true);
+    document.getElementById("btn-stop-recitation").onclick = () => stopRecitation("تم إيقاف التلاوة.");
+    document.getElementById("btn-load-tafsir").onclick = () => loadTafsir(currentSurah, currentAyah);
     document.getElementById("btn-save-bookmark").onclick = () => {
-      localStorage.setItem(STORAGE_BOOKMARK, JSON.stringify({ surah: currentSurah, ayah: 1 }));
+      localStorage.setItem(STORAGE_BOOKMARK, JSON.stringify({ surah: currentSurah, ayah: currentAyah }));
       updateBookmarkText();
-      alert(`تم حفظ الإشارة المرجعية على سورة ${SURAHS[currentSurah - 1][0]}`);
+      alert(`تم حفظ الإشارة المرجعية على سورة ${SURAHS[currentSurah - 1][0]} — آية ${currentAyah}`);
     };
-    document.getElementById("btn-go-bookmark").onclick = () => {
+    document.getElementById("btn-go-bookmark").onclick = async () => {
       const bm = JSON.parse(localStorage.getItem(STORAGE_BOOKMARK) || "null");
       if (!bm) return alert("لا توجد إشارة مرجعية محفوظة بعد.");
-      openSurahReader(bm.surah);
+      await openSurahReader(bm.surah);
+      highlightAyah(bm.ayah || 1, true);
+      loadTafsir(bm.surah, bm.ayah || 1);
     };
 
     async function renderDownloadList() {
@@ -593,8 +666,20 @@
         const playBtn = document.createElement("button");
         playBtn.className = "btn mint";
         playBtn.textContent = "▶️ تشغيل";
-        playBtn.onclick = () => {
+        playBtn.onclick = async () => {
           document.getElementById("sheikh-select").value = item.sheikh;
+          stopAdhan("تم إيقاف الأذان لتشغيل السورة.");
+          player.onended = null;
+          if ("caches" in window) {
+            const cache = await caches.open(AUDIO_CACHE);
+            const hit = await cache.match(item.key);
+            if (hit) {
+              player.src = URL.createObjectURL(await hit.blob());
+              statusEl.textContent = `تشغيل محفوظ: سورة ${item.name}`;
+              player.play().catch(() => {});
+              return;
+            }
+          }
           playSurah(item.num);
         };
         const delBtn = document.createElement("button");
@@ -644,9 +729,7 @@
       const { s, fromA, toA, key } = getMemRange();
       document.getElementById("mem-audio-status").textContent = "جاري تحميل الآيات...";
       try {
-        const res = await fetch(`https://api.alquran.cloud/v1/surah/${s}/quran-uthmani`);
-        const json = await res.json();
-        const allAyahs = json.data?.ayahs || [];
+        const allAyahs = await ensureSurahAyahs(s);
         const start = Math.min(fromA, allAyahs.length || 1);
         const end = Math.min(Math.max(start, toA), allAyahs.length || start);
         memItems = allAyahs.slice(start - 1, end).map(a => ({ num: a.numberInSurah, text: a.text }));
@@ -666,7 +749,7 @@
       el.style.display = el.style.display === "none" ? "block" : "none";
     };
     document.getElementById("btn-mem-play").onclick = async () => {
-      const { key } = getMemRange();
+      const { key, s, sheikh } = getMemRange();
       if (memLoadedKey !== key || !memItems.length) await loadMemRange();
       if (!memItems.length) return;
       stopAdhan("تم إيقاف الأذان لبدء التحفيظ.");
@@ -681,7 +764,7 @@
         }
         const item = memItems[idx];
         document.getElementById("mem-audio-status").textContent = `تكرار ${round}/${repeat} — آية ${item.num}`;
-        player.src = surahUrl(document.getElementById("sheikh-select").value, Number(memSurahSel.value));
+        player.src = verseAudioUrl(sheikh, s, item.num);
         player.onended = () => {
           idx++;
           if (idx >= memItems.length) { idx = 0; round++; }
@@ -860,9 +943,7 @@
           osc.start();
           osc.stop(adhanAudioCtx.currentTime + 0.55);
           step++;
-          if (step >= 21) {
-            stopAdhan(`انتهى تنبيه الأذان لصلاة ${prayerName}.`);
-          }
+          if (step >= 21) stopAdhan(`انتهى تنبيه الأذان لصلاة ${prayerName}.`);
         };
         adhanStatus.textContent = `الروابط الصوتية غير متاحة — جاري تشغيل نغمة أذان مستمرة لصلاة ${prayerName}.`;
         playNote();
