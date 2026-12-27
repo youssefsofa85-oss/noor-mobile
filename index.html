@@ -113,7 +113,7 @@
     <section id="tab-downloads" class="panel">
       <div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:8px">
-          <strong style="color:var(--gold)">السور المحمّلة (تعمل بدون نت)</strong>
+          <strong style="color:var(--gold)">السور المحمّلة (محفوظة حتى بعد الخروج)</strong>
           <button class="btn danger" id="btn-clear-downloads">حذف الكل</button>
         </div>
         <div id="saved-list"></div>
@@ -223,12 +223,12 @@
           <button class="btn gold" id="btn-test-adhan">🔊 تجربة الأذان</button>
           <button class="btn danger" id="btn-stop-adhan">🔇 إيقاف الأذان</button>
           <select id="adhan-source-select" style="flex:1;min-width:190px">
-            <option value="makkah">أذان مكة المكرمة (كامل)</option>
-            <option value="madinah">أذان المدينة المنورة (كامل)</option>
-            <option value="egypt">أذان مصر / الشيخ (احتياطي)</option>
+            <option value="makkah">أذان مكة المكرمة</option>
+            <option value="madinah">أذان المدينة المنورة</option>
+            <option value="egypt">أذان مصر</option>
           </select>
         </div>
-        <div class="status" id="adhan-status">الأذان التلقائي مقفول (الشيخ لن يؤذن إلا في الميعاد بعد التفعيل).</div>
+        <div class="status" id="adhan-status">الأذان التلقائي مقفول (لن يأذن إلا في الميعاد بعد التفعيل).</div>
       </div>
 
       <div class="card">
@@ -262,7 +262,7 @@
       <div class="card">
         <strong style="color:var(--gold)">تثبيت التطبيق وإلغاء تثبيته (PWA)</strong>
         <p class="meta" style="line-height:1.8">
-          يعتمد على index.html و manifest.json و service-worker.js مع روابط PNG مع أيقونات.<br />
+          يعتمد على index.html و manifest.json و service-worker.js.<br />
           لإلغاء تثبيت الأيقونة: اضغط مطولًا على الأيقونة ← معلومات التطبيق ← إلغاء التثبيت.
         </p>
       </div>
@@ -316,28 +316,29 @@
       makkah: [
         "./adhan.mp3",
         "https://download.quranicaudio.com/quran/adhan/adhan_makkah.mp3",
-        "https://www.islamcan.com/audio/adhan/azan1.mp3",
-        "https://media.sd.ma/azan/azan_makkah.mp3"
+        "https://www.islamcan.com/audio/adhan/azan1.mp3"
       ],
       madinah: [
-        "./adhan.mp3",
+        "./adhan-madinah.mp3",
         "https://download.quranicaudio.com/quran/adhan/adhan_madinah.mp3",
         "https://www.islamcan.com/audio/adhan/azan2.mp3"
       ],
       egypt: [
-        "./adhan.mp3",
+        "./adhan-egypt.mp3",
         "https://www.islamcan.com/audio/adhan/azan3.mp3",
         "https://download.quranicaudio.com/quran/adhan/adhan_makkah.mp3"
       ]
     };
 
-    const AUDIO_CACHE = "noor-surah-audio-v2";
-    const STORAGE_BOOKMARK = "noor_quran_bookmark_v7";
-    const STORAGE_PRAYER = "noor_prayer_tracker_v7";
-    const STORAGE_ADHAN_ENABLED = "noor_adhan_enabled_v1";
-    const STORAGE_ADHAN_SOURCE = "noor_adhan_source_v1";
-    const STORAGE_ADHAN_FIRED = "noor_adhan_fired_v1";
-    const STORAGE_TASBEEH = "noor_tasbeeh_v1";
+    const AUDIO_CACHE = "noor-surah-audio-v9";
+    const STORAGE_SAVED_SURAHS = "noor_saved_surahs_v9";
+    const STORAGE_BOOKMARK = "noor_quran_bookmark_v9";
+    const STORAGE_PRAYER = "noor_prayer_tracker_v9";
+    const STORAGE_PRAYER_BACKUP = "noor_prayer_backup_v9";
+    const STORAGE_ADHAN_ENABLED = "noor_adhan_enabled_v9";
+    const STORAGE_ADHAN_SOURCE = "noor_adhan_source_v9";
+    const STORAGE_ADHAN_FIRED = "noor_adhan_fired_v9";
+    const STORAGE_TASBEEH = "noor_tasbeeh_v9";
     const PRAYERS = ["الفجر", "الظهر", "العصر", "المغرب", "العشاء"];
     const FALLBACK_TIMES = { الفجر: "05:22", الشروق: "06:56", الظهر: "12:00", العصر: "14:45", المغرب: "17:04", العشاء: "18:28" };
 
@@ -408,7 +409,7 @@
     });
     btnInstall.onclick = async () => {
       if (!deferredPrompt) {
-        alert("التثبيت الفوري يحتاج فتح كامل مع HTTPS على رابط manifest.json وservice-worker.js من Chrome أو من قائمة المتصفح.");
+        alert("التثبيت الفوري يحتاج فتح كامل مع HTTPS على رابط manifest.json وservice-worker.js من Chrome.");
         return;
       }
       deferredPrompt.prompt();
@@ -417,16 +418,18 @@
       btnInstall.disabled = choice.outcome === "accepted";
       btnInstall.textContent = choice.outcome === "accepted" ? "✓ مثبت" : "⬇️ تثبيت (~1MB)";
     };
-    window.addEventListener("appinstalled", () => {
-      btnInstall.disabled = true;
-      btnInstall.textContent = "✓ مثبت";
-    });
 
     function surahUrl(sheikhKey, surahNum) {
       return `${SHEIKHS[sheikhKey].base}${String(surahNum).padStart(3, "0")}.mp3`;
     }
     function cacheKey(sheikhKey, surahNum) {
       return `surah_${sheikhKey}_${surahNum}`;
+    }
+    function getSavedSurahsMeta() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_SAVED_SURAHS) || "[]"); } catch { return []; }
+    }
+    function setSavedSurahsMeta(arr) {
+      localStorage.setItem(STORAGE_SAVED_SURAHS, JSON.stringify(arr));
     }
 
     async function playSurah(surahNum) {
@@ -440,7 +443,7 @@
         const hit = await cache.match(key);
         if (hit) {
           player.src = URL.createObjectURL(await hit.blob());
-          statusEl.textContent = `تشغيل أوفلاين: سورة ${name} (${SHEIKHS[sheikh].name})`;
+          statusEl.textContent = `تشغيل محفوظ: سورة ${name} (${SHEIKHS[sheikh].name})`;
           player.play().catch(() => {});
           return;
         }
@@ -465,7 +468,13 @@
         const blob = await res.blob();
         const cache = await caches.open(AUDIO_CACHE);
         await cache.put(key, new Response(blob));
-        btnEl.textContent = "✓ في التنزيلات";
+
+        const list = getSavedSurahsMeta();
+        if (!list.some(x => x.key === key)) {
+          list.push({ key, sheikh, num: surahNum, name: SURAHS[surahNum - 1][0] });
+          setSavedSurahsMeta(list);
+        }
+        btnEl.textContent = "✓ محفوظة";
         renderSavedList();
       } catch {
         btnEl.disabled = false;
@@ -519,7 +528,6 @@
             memSurahSel.value = currentSurah;
             document.getElementById("mem-ayah-from").value = a.numberInSurah;
             document.getElementById("mem-ayah-to").value = a.numberInSurah;
-            document.getElementById("reader-hint").textContent = `تم تحديد الآية ${a.numberInSurah} — افتح التحفيظ لتكرارها أو تحديد مدى.`;
           };
           box.appendChild(span);
         });
@@ -549,20 +557,21 @@
 
     async function renderDownloadList() {
       const sheikh = document.getElementById("sheikh-select").value;
-      const cache = "caches" in window ? await caches.open(AUDIO_CACHE) : null;
+      const meta = getSavedSurahsMeta();
       const box = document.getElementById("download-list");
       box.innerHTML = "";
       for (let i = 0; i < SURAHS.length; i++) {
         const [name, estMB] = SURAHS[i];
         const num = i + 1;
-        const exists = cache ? Boolean(await cache.match(cacheKey(sheikh, num))) : false;
+        const key = cacheKey(sheikh, num);
+        const exists = meta.some(x => x.key === key);
         const row = document.createElement("div");
         row.className = "list-item";
         row.innerHTML = `<div><strong>${num}. ${name}</strong><div class="meta">حجم تقريبي: ~${estMB} MB</div></div>`;
         const btn = document.createElement("button");
         btn.className = "btn gold";
         btn.disabled = exists;
-        btn.textContent = exists ? "✓ في التنزيلات" : "تنزيل";
+        btn.textContent = exists ? "✓ محفوظة" : "تنزيل";
         btn.onclick = () => downloadSurah(num, btn);
         row.appendChild(btn);
         box.appendChild(row);
@@ -572,33 +581,31 @@
     async function renderSavedList() {
       const box = document.getElementById("saved-list");
       box.innerHTML = "";
-      if (!("caches" in window)) return;
-      const cache = await caches.open(AUDIO_CACHE);
-      const keys = await cache.keys();
-      const items = keys.map(r => r.url.split("/").pop()).filter(k => k && k.startsWith("surah_"));
+      const items = getSavedSurahsMeta();
       if (!items.length) {
         box.innerHTML = `<div class="meta">لا توجد سور محمّلة بعد.</div>`;
         return;
       }
-      items.forEach((k) => {
-        const [, sheikhKey, numStr] = k.split("_");
-        const num = Number(numStr);
-        const name = SURAHS[num - 1]?.[0] || num;
+      items.forEach((item) => {
         const row = document.createElement("div");
         row.className = "list-item";
-        row.innerHTML = `<strong>${num}. ${name}</strong>`;
+        row.innerHTML = `<div><strong>${item.num}. ${item.name}</strong><div class="meta">${SHEIKHS[item.sheikh]?.name || item.sheikh}</div></div>`;
         const playBtn = document.createElement("button");
         playBtn.className = "btn mint";
-        playBtn.textContent = "▶️ أوفلاين";
+        playBtn.textContent = "▶️ تشغيل";
         playBtn.onclick = () => {
-          document.getElementById("sheikh-select").value = sheikhKey;
-          playSurah(num);
+          document.getElementById("sheikh-select").value = item.sheikh;
+          playSurah(item.num);
         };
         const delBtn = document.createElement("button");
         delBtn.className = "btn danger";
         delBtn.textContent = "حذف";
         delBtn.onclick = async () => {
-          await cache.delete(k);
+          if ("caches" in window) {
+            const cache = await caches.open(AUDIO_CACHE);
+            await cache.delete(item.key);
+          }
+          setSavedSurahsMeta(getSavedSurahsMeta().filter(x => x.key !== item.key));
           renderSavedList();
         };
         row.append(playBtn, delBtn);
@@ -606,8 +613,8 @@
       });
     }
     document.getElementById("btn-clear-downloads").onclick = async () => {
-      if (!("caches" in window)) return;
-      await caches.delete(AUDIO_CACHE);
+      if ("caches" in window) await caches.delete(AUDIO_CACHE);
+      setSavedSurahsMeta([]);
       renderSavedList();
     };
 
@@ -803,8 +810,8 @@
     if (savedAdhanSrc && ADHAN_TRACKS[savedAdhanSrc]) adhanSourceSelect.value = savedAdhanSrc;
     syncAdhanToggleLabel();
     adhanStatus.textContent = adhanToggle.checked
-      ? "مفعّل: الشيخ سيؤذن تلقائيًا في ميعاد الصلاة فقط."
-      : "الأذان التلقائي مقفول (الشيخ لن يؤذن إلا في الميعاد بعد التفعيل).";
+      ? "مفعّل: سيؤذن تلقائيًا في ميعاد الصلاة فقط."
+      : "الأذان التلقائي مقفول (لن يأذن إلا في الميعاد بعد التفعيل).";
 
     adhanToggle.onchange = () => {
       localStorage.setItem(STORAGE_ADHAN_ENABLED, adhanToggle.checked ? "1" : "0");
@@ -820,6 +827,7 @@
     function stopAdhan(msg = "تم إيقاف الأذان.") {
       isAdhanPlaying = false;
       adhanPlayer.onerror = null;
+      adhanPlayer.onloadedmetadata = null;
       adhanPlayer.pause();
       adhanPlayer.currentTime = 0;
       if (adhanBeepTimer) {
@@ -833,30 +841,32 @@
       adhanStatus.textContent = msg;
     }
 
-    function playFallbackChime() {
+    function playAdhanFallbackTone(prayerName) {
       try {
         const Ctx = window.AudioContext || window.webkitAudioContext;
         if (!Ctx) return;
         adhanAudioCtx = new Ctx();
-        let pulses = 0;
-        const beep = () => {
-          if (!isAdhanPlaying || !adhanAudioCtx || pulses >= 6) {
-            stopAdhan("انتهى تنبيه الأذان.");
-            return;
-          }
+        const notes = [392, 440, 523.25, 587.33, 523.25, 440, 392];
+        let step = 0;
+        const playNote = () => {
+          if (!isAdhanPlaying || !adhanAudioCtx) return;
           const osc = adhanAudioCtx.createOscillator();
           const gain = adhanAudioCtx.createGain();
-          osc.type = "sine";
-          osc.frequency.value = 660;
-          gain.gain.value = 0.08;
+          osc.type = "triangle";
+          osc.frequency.value = notes[step % notes.length];
+          gain.gain.value = 0.09;
           osc.connect(gain);
           gain.connect(adhanAudioCtx.destination);
           osc.start();
-          osc.stop(adhanAudioCtx.currentTime + 0.35);
-          pulses++;
+          osc.stop(adhanAudioCtx.currentTime + 0.55);
+          step++;
+          if (step >= 21) {
+            stopAdhan(`انتهى تنبيه الأذان لصلاة ${prayerName}.`);
+          }
         };
-        beep();
-        adhanBeepTimer = setInterval(beep, 1100);
+        adhanStatus.textContent = `الروابط الصوتية غير متاحة — جاري تشغيل نغمة أذان مستمرة لصلاة ${prayerName}.`;
+        playNote();
+        adhanBeepTimer = setInterval(playNote, 900);
       } catch {}
     }
 
@@ -870,29 +880,19 @@
       const srcKey = adhanSourceSelect.value || "makkah";
       const candidates = ADHAN_TRACKS[srcKey] || ADHAN_TRACKS.makkah;
       let idx = 0;
-      let lastReason = "";
 
       const tryCandidate = () => {
         if (!isAdhanPlaying) return;
         if (idx >= candidates.length) {
-          adhanStatus.textContent = `تعذر تحميل ملف الأذان الكامل لصلاة ${prayerName}${lastReason ? ` (${lastReason})` : ""} — تم تشغيل تنبيه صوتي.`;
-          playFallbackChime();
+          playAdhanFallbackTone(prayerName);
           return;
         }
         const url = candidates[idx++];
         adhanPlayer.src = url;
-        adhanStatus.textContent = `جاري الأذان الكامل لصلاة ${prayerName} من ${url}...`;
+        adhanStatus.textContent = `جاري تشغيل الأذان لصلاة ${prayerName}...`;
         adhanPlayer.onended = () => stopAdhan(`انتهى أذان ${prayerName}.`);
-        adhanPlayer.onerror = () => {
-          const code = adhanPlayer.error?.code;
-          lastReason = code ? `كود ${code}` : "فشل التحميل";
-          adhanStatus.textContent = `حصل خطأ أثناء إكمال ملف الأذان (${lastReason})، جاري تجربة مصدر آخر...`;
-          tryCandidate();
-        };
-        adhanPlayer.play().catch((err) => {
-          lastReason = err?.name || "منع التشغيل";
-          tryCandidate();
-        });
+        adhanPlayer.onerror = () => tryCandidate();
+        adhanPlayer.play().catch(() => tryCandidate());
       };
 
       tryCandidate();
@@ -969,15 +969,28 @@
       }
     }
 
-    let prayer = JSON.parse(localStorage.getItem(STORAGE_PRAYER) || "null") || {
-      duration: "40", startDate: getLocalISO(), offset: 0, checks: {}
-    };
+    function loadPrayerState() {
+      const primary = localStorage.getItem(STORAGE_PRAYER);
+      const backup = localStorage.getItem(STORAGE_PRAYER_BACKUP);
+      try {
+        if (primary) return JSON.parse(primary);
+        if (backup) return JSON.parse(backup);
+      } catch {}
+      return { duration: "40", startDate: getLocalISO(), offset: 0, checks: {} };
+    }
+
+    let prayer = loadPrayerState();
     function addDays(iso, d) {
       const dt = new Date(iso + "T00:00:00");
       dt.setDate(dt.getDate() + d);
       return getLocalISO(dt);
     }
-    function savePrayer() { localStorage.setItem(STORAGE_PRAYER, JSON.stringify(prayer)); renderPrayer(); }
+    function savePrayer() {
+      const raw = JSON.stringify(prayer);
+      localStorage.setItem(STORAGE_PRAYER, raw);
+      localStorage.setItem(STORAGE_PRAYER_BACKUP, raw);
+      renderPrayer();
+    }
     function renderPrayer() {
       document.getElementById("prayer-duration").value = prayer.duration;
       document.getElementById("prayer-start-date").value = prayer.startDate;
@@ -1022,10 +1035,18 @@
     document.getElementById("btn-prev-days").onclick = () => { prayer.offset = Math.max(0, prayer.offset - 14); renderPrayer(); };
     document.getElementById("btn-next-days").onclick = () => { prayer.offset += 14; renderPrayer(); };
 
+    window.addEventListener("pagehide", () => {
+      const raw = JSON.stringify(prayer);
+      localStorage.setItem(STORAGE_PRAYER, raw);
+      localStorage.setItem(STORAGE_PRAYER_BACKUP, raw);
+      localStorage.setItem(STORAGE_TASBEEH, JSON.stringify(tasbeehState));
+    });
+
     renderQuranList();
     renderAzkar();
     renderTasbeeh();
     renderPrayer();
+    renderSavedList();
     fetchAlexandriaTimes();
     setInterval(checkExactAdhanTime, 20000);
 
