@@ -97,7 +97,7 @@
         <div class="row" style="margin-bottom:10px">
           <button class="btn" id="btn-prev-surah">السابقة</button>
           <button class="btn" id="btn-next-surah">التالي</button>
-          <button class="btn gold" id="btn-play-current-surah">▶️ تشغيل من الأول وتكملة</button>
+          <button class="btn gold" id="btn-play-current-surah">▶️ تشغيل مستمر</button>
           <button class="btn danger" id="btn-stop-recitation">⏹ إيقاف</button>
         </div>
         <div class="reader-box" id="reader-box">جاري تحميل الآيات...</div>
@@ -108,7 +108,7 @@
           </div>
           <div id="tafsir-text">اضغط على أي آية أو شغّل السورة لعرض تفسيرها.</div>
         </div>
-        <div class="status" id="reader-hint">التشغيل يبدأ من الآية 1 ويتنقل تلقائيًا مع التظليل.</div>
+        <div class="status" id="reader-hint">التشغيل يبدأ من الآية 1 ويكمل للآيات والسور التالية تلقائيًا مع التظليل.</div>
       </div>
     </section>
 
@@ -376,6 +376,7 @@
     let currentAyah = 1;
     let currentSurahAyahs = [];
     let isContinuousReciting = false;
+    let reciteToken = 0;
     let currentTimes = { ...FALLBACK_TIMES };
     let isAdhanPlaying = false;
     let adhanAudioCtx = null;
@@ -460,66 +461,93 @@
       }
     }
 
-    async function ensureSurahAyahs(surahNum) {
-      if (currentSurahAyahs.length && currentSurah === surahNum) return currentSurahAyahs;
+    async function ensureSurahAyahs(surahNum, force = false) {
+      if (!force && currentSurahAyahs.length && currentSurah === surahNum) return currentSurahAyahs;
       const res = await fetch(`https://api.alquran.cloud/v1/surah/${surahNum}/quran-uthmani`);
       const json = await res.json();
-      currentSurahAyahs = json.data?.ayahs || [];
-      return currentSurahAyahs;
+      const ayahs = json.data?.ayahs || [];
+      if (currentSurah === surahNum) currentSurahAyahs = ayahs;
+      return ayahs;
     }
 
     function stopRecitation(msg = "تم إيقاف التلاوة.") {
+      reciteToken++;
       isContinuousReciting = false;
       player.onended = null;
+      player.onerror = null;
       player.pause();
       player.currentTime = 0;
       statusEl.textContent = msg;
     }
 
     async function playVerseSequence(surahNum, startAyah = 1, continuous = true) {
+      const token = ++reciteToken;
       stopAdhan("تم إيقاف الأذان لبدء التلاوة.");
-      const sheikh = document.getElementById("sheikh-select").value;
-      const surahName = SURAHS[surahNum - 1][0];
-      let ayahs = [];
-      try {
-        ayahs = await ensureSurahAyahs(surahNum);
-      } catch {}
-
-      const maxAyah = ayahs.length || 7;
-      let ayahNum = Math.max(1, Math.min(startAyah, maxAyah));
       isContinuousReciting = continuous;
 
-      const playOne = () => {
-        if (!isContinuousReciting && ayahNum !== startAyah) return;
-        highlightAyah(ayahNum, true);
-        loadTafsir(surahNum, ayahNum);
-        player.src = verseAudioUrl(sheikh, surahNum, ayahNum);
-        statusEl.textContent = `سورة ${surahName} • آية ${ayahNum}/${maxAyah} (${SHEIKHS[sheikh].name})`;
-        player.onended = () => {
-          if (isContinuousReciting && ayahNum < maxAyah) {
-            ayahNum++;
-            playOne();
-          } else {
-            isContinuousReciting = false;
-            statusEl.textContent = `اكتملت تلاوة سورة ${surahName}.`;
-          }
+      let sNum = Math.max(1, Math.min(114, surahNum));
+      let aNum = Math.max(1, startAyah);
+
+      const runSurah = async () => {
+        if (token !== reciteToken) return;
+        await openSurahReader(sNum, { keepPlaying: true, initialAyah: aNum });
+        if (token !== reciteToken) return;
+
+        let ayahs = currentSurahAyahs;
+        try {
+          ayahs = await ensureSurahAyahs(sNum, true);
+          currentSurahAyahs = ayahs;
+        } catch {}
+
+        const maxAyah = ayahs.length || 7;
+        aNum = Math.max(1, Math.min(aNum, maxAyah));
+        const sheikh = document.getElementById("sheikh-select").value;
+        const surahName = SURAHS[sNum - 1][0];
+
+        const playOne = () => {
+          if (token !== reciteToken) return;
+          highlightAyah(aNum, true);
+          loadTafsir(sNum, aNum);
+          player.src = verseAudioUrl(sheikh, sNum, aNum);
+          statusEl.textContent = `سورة ${surahName} • آية ${aNum}/${maxAyah} (${SHEIKHS[sheikh].name})`;
+
+          player.onended = () => {
+            if (token !== reciteToken) return;
+            if (!isContinuousReciting) return;
+            if (aNum < maxAyah) {
+              aNum++;
+              playOne();
+            } else {
+              sNum = sNum < 114 ? sNum + 1 : 1;
+              aNum = 1;
+              runSurah();
+            }
+          };
+
+          player.onerror = () => {
+            if (token !== reciteToken) return;
+            if (isContinuousReciting && aNum < maxAyah) {
+              aNum++;
+              playOne();
+            } else if (isContinuousReciting) {
+              sNum = sNum < 114 ? sNum + 1 : 1;
+              aNum = 1;
+              runSurah();
+            } else {
+              statusEl.textContent = "تعذر تشغيل صوت الآية الحالية.";
+            }
+          };
+
+          player.play().catch(() => {});
         };
-        player.onerror = () => {
-          if (isContinuousReciting && ayahNum < maxAyah) {
-            ayahNum++;
-            playOne();
-          } else {
-            statusEl.textContent = "تعذر تشغيل صوت الآية الحالية.";
-          }
-        };
-        player.play().catch(() => {});
+
+        playOne();
       };
 
-      playOne();
+      await runSurah();
     }
 
     async function playSurah(surahNum) {
-      await openSurahReader(surahNum);
       await playVerseSequence(surahNum, 1, true);
     }
 
@@ -572,7 +600,7 @@
       });
     }
 
-    async function openSurahReader(num) {
+    async function openSurahReader(num, opts = {}) {
       currentSurah = Math.max(1, Math.min(114, num));
       switchTab("tab-quran");
       document.getElementById("quran-index-view").style.display = "none";
@@ -581,7 +609,8 @@
       const box = document.getElementById("reader-box");
       box.innerHTML = "جاري تحميل الآيات...";
       try {
-        const ayahs = await ensureSurahAyahs(currentSurah);
+        const ayahs = await ensureSurahAyahs(currentSurah, true);
+        currentSurahAyahs = ayahs;
         box.innerHTML = "";
         ayahs.forEach((a) => {
           const span = document.createElement("span");
@@ -598,8 +627,9 @@
           };
           box.appendChild(span);
         });
-        highlightAyah(1, false);
-        loadTafsir(currentSurah, 1);
+        const initialAyah = opts.initialAyah || 1;
+        highlightAyah(initialAyah, false);
+        if (!opts.keepPlaying) loadTafsir(currentSurah, initialAyah);
       } catch {
         box.textContent = "تعذر تحميل نص السورة الآن.";
       }
@@ -610,8 +640,8 @@
       document.getElementById("quran-reader-view").style.display = "none";
       document.getElementById("quran-index-view").style.display = "block";
     };
-    document.getElementById("btn-prev-surah").onclick = () => openSurahReader(currentSurah - 1);
-    document.getElementById("btn-next-surah").onclick = () => openSurahReader(currentSurah + 1);
+    document.getElementById("btn-prev-surah").onclick = () => openSurahReader(currentSurah > 1 ? currentSurah - 1 : 114);
+    document.getElementById("btn-next-surah").onclick = () => openSurahReader(currentSurah < 114 ? currentSurah + 1 : 1);
     document.getElementById("btn-play-current-surah").onclick = () => playVerseSequence(currentSurah, 1, true);
     document.getElementById("btn-stop-recitation").onclick = () => stopRecitation("تم إيقاف التلاوة.");
     document.getElementById("btn-load-tafsir").onclick = () => loadTafsir(currentSurah, currentAyah);
@@ -623,7 +653,7 @@
     document.getElementById("btn-go-bookmark").onclick = async () => {
       const bm = JSON.parse(localStorage.getItem(STORAGE_BOOKMARK) || "null");
       if (!bm) return alert("لا توجد إشارة مرجعية محفوظة بعد.");
-      await openSurahReader(bm.surah);
+      await openSurahReader(bm.surah, { initialAyah: bm.ayah || 1 });
       highlightAyah(bm.ayah || 1, true);
       loadTafsir(bm.surah, bm.ayah || 1);
     };
@@ -669,6 +699,8 @@
         playBtn.onclick = async () => {
           document.getElementById("sheikh-select").value = item.sheikh;
           stopAdhan("تم إيقاف الأذان لتشغيل السورة.");
+          reciteToken++;
+          isContinuousReciting = false;
           player.onended = null;
           if ("caches" in window) {
             const cache = await caches.open(AUDIO_CACHE);
@@ -729,7 +761,7 @@
       const { s, fromA, toA, key } = getMemRange();
       document.getElementById("mem-audio-status").textContent = "جاري تحميل الآيات...";
       try {
-        const allAyahs = await ensureSurahAyahs(s);
+        const allAyahs = await ensureSurahAyahs(s, true);
         const start = Math.min(fromA, allAyahs.length || 1);
         const end = Math.min(Math.max(start, toA), allAyahs.length || start);
         memItems = allAyahs.slice(start - 1, end).map(a => ({ num: a.numberInSurah, text: a.text }));
@@ -753,6 +785,8 @@
       if (memLoadedKey !== key || !memItems.length) await loadMemRange();
       if (!memItems.length) return;
       stopAdhan("تم إيقاف الأذان لبدء التحفيظ.");
+      reciteToken++;
+      isContinuousReciting = false;
       memStopFlag = false;
       const repeat = Number(document.getElementById("mem-repeat").value);
       let round = 1, idx = 0;
