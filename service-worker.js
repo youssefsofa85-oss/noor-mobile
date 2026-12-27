@@ -1,9 +1,11 @@
-const CACHE_NAME = "noor-shell-v8";
+const CACHE_NAME = "noor-shell-v9";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./adhan.mp3"
+  "./adhan.mp3",
+  "./adhan-madinah.mp3",
+  "./adhan-egypt.mp3"
 ];
 
 self.addEventListener("install", (event) => {
